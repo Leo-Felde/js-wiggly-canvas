@@ -31,7 +31,7 @@ Pick your colors, draw, and share your art! No installs, no setups, just fun
 
 ## Features
 * **Dynamic Animation:** Real-time rendering of animated strokes.
-* **Palette Selection:** A curated 3-color palette, easily customizable and expandable.
+* **Palette Selection:** A curated palette with three default drawing colors and up to three optional extra colors.
 * **Local Processing:** GIF encoding happens entirely in your browser using Web Workers.
 * **Zero Dependencies:** Built with pure HTML5, CSS3, and Vanilla JS! who doesn't love js????
 
@@ -66,7 +66,7 @@ Otherwise, just open the index.html and export as static image (png).
 ## How to Use
 1.  **Toggle Wiggle:** For precision drawings, toggle the wiggly animation under the Options Menu
 2.  **Draw:** Select the Pencil or Brush and click and drag on the canvas to create your masterpiece
-3.  **Change Colors:** Under the Options Menu, select from many 5-color palettes or make your own
+3.  **Change Colors:** Under the Options Menu, select a palette or customize it. Enable Color 4, Color 5, and/or Color 6 to add up to three extra drawing colors.
 4.  **Background transparency** In the Palette Menu, toggle the Transparency Mask and add the background wherever you want
 5.  **Export:** Export as animated gif, static image with or without the background
 

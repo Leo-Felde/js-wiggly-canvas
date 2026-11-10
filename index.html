@@ -141,6 +141,9 @@
             <button id="primary-color" class="color-btn"></button>
             <button id="secondary-color" class="color-btn"></button>
             <button id="tertiary-color" class="color-btn"></button>
+            <button id="color4" class="color-btn" title="Color 4" aria-label="Color 4" hidden></button>
+            <button id="color5" class="color-btn" title="Color 5" aria-label="Color 5" hidden></button>
+            <button id="color6" class="color-btn" title="Color 6" aria-label="Color 6" hidden></button>
             <button id="background-color" class="color-btn" style="display: none;"></button>
           </div>
         </div>
@@ -192,6 +195,30 @@
             <input type="text" class="color-input" id="palette-tertiary-input-text" maxlength="7"
               pattern="#[0-9a-fA-F]{6}" />
             <input type="color" id="palette-tertiary-input" />
+          </div>
+
+          <div class="palette-color-input">
+            <label for="palette-color4-enabled">Color 4:</label>
+            <input type="checkbox" id="palette-color4-enabled" aria-label="Enable Color 4" />
+            <input type="text" class="color-input" id="palette-color4-input-text" maxlength="7"
+              pattern="#[0-9a-fA-F]{6}" disabled />
+            <input type="color" id="palette-color4-input" disabled />
+          </div>
+
+          <div class="palette-color-input">
+            <label for="palette-color5-enabled">Color 5:</label>
+            <input type="checkbox" id="palette-color5-enabled" aria-label="Enable Color 5" />
+            <input type="text" class="color-input" id="palette-color5-input-text" maxlength="7"
+              pattern="#[0-9a-fA-F]{6}" disabled />
+            <input type="color" id="palette-color5-input" disabled />
+          </div>
+
+          <div class="palette-color-input">
+            <label for="palette-color6-enabled">Color 6:</label>
+            <input type="checkbox" id="palette-color6-enabled" aria-label="Enable Color 6" />
+            <input type="text" class="color-input" id="palette-color6-input-text" maxlength="7"
+              pattern="#[0-9a-fA-F]{6}" disabled />
+            <input type="color" id="palette-color6-input" disabled />
           </div>
 
           <div id="palette-transparency">

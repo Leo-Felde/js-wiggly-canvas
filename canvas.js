@@ -92,6 +92,13 @@ const primaryBtn = document.getElementById("primary-color");
 const secondaryBtn = document.getElementById("secondary-color");
 const tertiaryBtn = document.getElementById("tertiary-color");
 const backgroundBtn = document.getElementById("background-color");
+const additionalColorSlots = [4, 5, 6].map((number) => ({
+  type: `color${number}`,
+  btn: document.getElementById(`color${number}`),
+  checkbox: document.getElementById(`palette-color${number}-enabled`),
+  colorInput: document.getElementById(`palette-color${number}-input`),
+  textInput: document.getElementById(`palette-color${number}-input-text`),
+}));
 
 const transparencyMaskCheckbox = document.getElementById(
   "transparency-mask-checkbox",
@@ -117,7 +124,7 @@ const paletteList = document.getElementById("palette-list");
 let currentEditingPalette = null;
 
 paletteBtn.addEventListener("click", () => {
-  paletteModal.style.display = "block";
+  paletteModal.style.display = "flex";
   populatePaletteList();
 });
 
@@ -170,12 +177,31 @@ const applyPalette = () => {
   secondaryBtn.style.backgroundColor = colors.secondary;
   tertiaryBtn.style.backgroundColor = colors.tertiary;
   backgroundBtn.style.backgroundColor = colors.background;
+  additionalColorSlots.forEach(({ type, btn }) => {
+    btn.hidden = !colors[type];
+    if (colors[type]) {
+      btn.style.backgroundColor = colors[type];
+      document.documentElement.style.setProperty(
+        `--color-${type}`,
+        colors[type],
+      );
+    }
+  });
 
   // Update state
   backgroundColor = colors.background;
   strokeColor = colors.foreground;
 
+  if (!colors[lastSelectedColor.type]) {
+    lastSelectedColor = {
+      type: "primary",
+      btn: primaryBtn,
+      color: colors.primary,
+    };
+  }
+
   if (currentMode === "color") {
+    lastSelectedColor.color = colors[lastSelectedColor.type];
     setActiveColorButton(lastSelectedColor.btn, lastSelectedColor.color);
   } else {
     currentColor = colors.foreground;
@@ -195,6 +221,17 @@ function populatePaletteList() {
   DEFAULT_PALETTE.forEach((palette) => {
     const paletteItem = document.createElement("div");
     paletteItem.className = "palette-item";
+    const additionalColorsPreview = [
+      palette.color4,
+      palette.color5,
+      palette.color6,
+    ]
+      .filter(Boolean)
+      .map(
+        (color) =>
+          `<div class="palette-color" style="background-color: ${color}"></div>`,
+      )
+      .join("");
     paletteItem.innerHTML = `
       <div class="palette-item-name">${palette.name}</div>
       <div class="palette-item-preview">
@@ -203,6 +240,7 @@ function populatePaletteList() {
         <div class="palette-color" style="background-color: ${palette.primary}"></div>
         <div class="palette-color" style="background-color: ${palette.secondary}"></div>
         <div class="palette-color" style="background-color: ${palette.tertiary}"></div>
+        ${additionalColorsPreview}
       </div>
     `;
 
@@ -217,6 +255,22 @@ function populatePaletteList() {
 function selectPalette(palette) {
   currentEditingPalette = { ...palette };
 
+  additionalColorSlots.forEach(({ type, checkbox, colorInput, textInput }) => {
+    const color = palette[type];
+    checkbox.checked = Boolean(color);
+    colorInput.disabled = !color;
+    textInput.disabled = !color;
+    colorInput.value = color || palette.primary;
+    textInput.value = color || "";
+  });
+
+  if (!palette[lastSelectedColor.type]) {
+    lastSelectedColor = {
+      type: "primary",
+      btn: primaryBtn,
+      color: palette.primary,
+    };
+  }
   lastSelectedColor.color = palette[lastSelectedColor.type];
 
   document.getElementById("palette-bg-input").value = palette.background;
@@ -254,6 +308,13 @@ function updateCurrentPalette() {
   currentEditingPalette.tertiary = document.getElementById(
     "palette-tertiary-input",
   ).value;
+  additionalColorSlots.forEach(({ type, checkbox, colorInput }) => {
+    if (checkbox.checked) {
+      currentEditingPalette[type] = colorInput.value;
+    } else {
+      delete currentEditingPalette[type];
+    }
+  });
 
   colors = currentEditingPalette;
   applyPalette();
@@ -367,6 +428,51 @@ document
     }
   });
 
+additionalColorSlots.forEach(
+  ({ type, btn, checkbox, colorInput, textInput }) => {
+    checkbox.addEventListener("change", () => {
+      if (!currentEditingPalette) return;
+
+      colorInput.disabled = !checkbox.checked;
+      textInput.disabled = !checkbox.checked;
+      if (checkbox.checked) {
+        colorInput.value =
+          currentEditingPalette[type] || currentEditingPalette.primary;
+        textInput.value = colorInput.value;
+      } else if (lastSelectedColor.type === type) {
+        lastSelectedColor = {
+          type: "primary",
+          btn: primaryBtn,
+          color: colors.primary,
+        };
+      }
+      updateCurrentPalette();
+    });
+
+    colorInput.addEventListener("input", (e) => {
+      if (!currentEditingPalette) return;
+      textInput.value = e.target.value;
+      updateCurrentPalette();
+    });
+
+    textInput.addEventListener("input", (e) => {
+      if (!/^#[0-9a-fA-F]{6}$/.test(e.target.value)) return;
+      colorInput.value = e.target.value;
+      updateCurrentPalette();
+    });
+
+    btn.addEventListener("click", () => {
+      lastSelectedColor = {
+        type,
+        btn,
+        color: colors[type],
+      };
+      setActiveColorButton(btn, colors[type]);
+      updateSizeButtons();
+    });
+  },
+);
+
 // ============================================================================
 // BUTTON HELPERS
 // ============================================================================
@@ -374,6 +480,7 @@ function clearAllActiveButtons() {
   primaryBtn.classList.remove("active");
   secondaryBtn.classList.remove("active");
   tertiaryBtn.classList.remove("active");
+  additionalColorSlots.forEach(({ btn }) => btn.classList.remove("active"));
   backgroundBtn.classList.remove("active");
   penButton.classList.remove("active");
   brushButton.classList.remove("active");
@@ -401,7 +508,7 @@ document.addEventListener("keydown", (e) => {
   if (
     e.target.tagName === "INPUT" ||
     e.target.tagName === "TEXTAREA" ||
-    paletteModal.style.display === "block" ||
+    paletteModal.style.display === "flex" ||
     exportModal.style.display === "block"
   ) {
     return;
@@ -412,7 +519,7 @@ document.addEventListener("keydown", (e) => {
     undoButton.click();
   }
 
-  // 1, 2, 3, 4 for colors
+  // 1-3 select default colors, 5-7 select optional colors, and 4 selects background.
   if (e.key === "1") {
     e.preventDefault();
     primaryBtn.click();
@@ -424,6 +531,18 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "3") {
     e.preventDefault();
     tertiaryBtn.click();
+  }
+  if (e.key === "5" && additionalColorSlots[0].btn.hidden === false) {
+    e.preventDefault();
+    additionalColorSlots[0].btn.click();
+  }
+  if (e.key === "6" && additionalColorSlots[1].btn.hidden === false) {
+    e.preventDefault();
+    additionalColorSlots[1].btn.click();
+  }
+  if (e.key === "7" && additionalColorSlots[2].btn.hidden === false) {
+    e.preventDefault();
+    additionalColorSlots[2].btn.click();
   }
   if (e.key === "4" && isTransparencyMask) {
     e.preventDefault();
@@ -953,7 +1072,7 @@ function remapStrokeColors() {
   strokes.forEach((stroke) => {
     if (stroke.colorType === "foreground") {
       stroke.color = colors.foreground;
-    } else {
+    } else if (colors[stroke.colorType]) {
       stroke.color = colors[stroke.colorType];
     }
   });
