@@ -892,16 +892,20 @@ const updateSizeButtons = () => {
 // ============================================================================
 // CANVAS DRAWING EVENT LISTENERS
 // ============================================================================
-canvas.addEventListener("mousedown", (e) => {
-  if (isMobile) return;
+let activePointerId = null;
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || e.button !== 0) return;
+  e.preventDefault();
+  activePointerId = e.pointerId;
+  canvas.setPointerCapture(e.pointerId);
   handleStart(e);
 });
-canvas.addEventListener("touchstart", (e) => {
-  if (!isMobile) return;
-  e.preventDefault();
-  let touch = e.touches[0];
 
-  handleStart(touch);
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== activePointerId) return;
+  e.preventDefault();
+  handleMovement(e);
 });
 
 function handleStart(e) {
@@ -909,43 +913,24 @@ function handleStart(e) {
   isDrawing = true;
   currentPoints = [{ x: pos.x, y: pos.y }];
   startAnimation();
-  handleMovement();
 }
 
-canvas.addEventListener("touchmove", (e) => {
-  if (!isMobile) return;
+function finishPointer(e) {
+  if (e.pointerId !== activePointerId) return;
   e.preventDefault();
-  let touch = e.touches[0];
-  handleMovement(touch);
-});
-canvas.addEventListener("mousemove", (e) => {
-  if (isMobile) return;
-  handleMovement(e);
-});
+  activePointerId = null;
+  stopDrawing();
+}
+
+canvas.addEventListener("pointerup", finishPointer);
+canvas.addEventListener("pointercancel", finishPointer);
+canvas.addEventListener("lostpointercapture", finishPointer);
 
 function handleMovement(e) {
-  if (!isDrawing || e === undefined) return;
+  if (!isDrawing) return;
   const pos = getScaledMousePos(e);
   currentPoints.push({ x: pos.x, y: pos.y });
 }
-
-canvas.addEventListener("touchend", (e) => {
-  if (!isMobile) return;
-  e.preventDefault();
-  isDrawing = false;
-  stopDrawing();
-});
-
-canvas.addEventListener("mouseup", () => {
-  isDrawing = false;
-  stopDrawing();
-});
-
-canvas.addEventListener("mouseleave", (e) => {
-  if (isDrawing) {
-    stopDrawing();
-  }
-});
 
 // ============================================================================
 // STROKE MANAGEMENT
