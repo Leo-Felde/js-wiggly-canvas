@@ -41,20 +41,16 @@ let animationId = null;
 // Drawing modes and properties
 let currentMode = "pen"; // "pen", "color", or "eraser"
 let currentColor = "#000000";
-const penSizes = [5, 7, 9];
+const toolSizes = [7, 10, 16, 21, 26, 36];
 let penSizeIndex = 1;
-let penWidth = penSizes[penSizeIndex];
-const brushSizes = [7, 10, 16, 21, 26, 36];
 let brushSizeIndex = 3;
-let colorWidth = brushSizes[brushSizeIndex];
-let eraserWidth = 15;
-let currentWidth = penWidth;
+let eraserSizeIndex = 2;
+let currentWidth = toolSizes[penSizeIndex];
 
 // Undo system
-let maxUndos = 5;
-let currentUndos = 0;
-let nukedUndoIndex = null;
-let nukedStrokes = null; // Store nuked strokes for undo
+const HISTORY_LIMIT = 12;
+let undoHistory = [];
+let redoHistory = [];
 
 // ============================================================================
 // WIGGLE ANIMATION
@@ -85,12 +81,18 @@ const wiggleButton = document.getElementById("wiggle-btn");
 const penButton = document.getElementById("pen-btn");
 const brushButton = document.getElementById("brush-btn");
 const eraserButton = document.getElementById("eraser-btn");
+const penToolChoice = document.getElementById("pen-tool-choice");
+const brushToolChoice = document.getElementById("brush-tool-choice");
+const eraserToolChoice = document.getElementById("eraser-tool-choice");
+const toolSettings = document.getElementById("tool-settings");
 const undoButton = document.getElementById("undo-btn");
+const redoButton = document.getElementById("redo-btn");
 const nukeButton = document.getElementById("nuke-btn");
 
 const primaryBtn = document.getElementById("primary-color");
 const secondaryBtn = document.getElementById("secondary-color");
 const tertiaryBtn = document.getElementById("tertiary-color");
+const foregroundBtn = document.getElementById("foreground-color");
 const backgroundBtn = document.getElementById("background-color");
 const additionalColorSlots = [4, 5, 6].map((number) => ({
   type: `color${number}`,
@@ -142,10 +144,18 @@ paletteModal.addEventListener("click", (e) => {
 let colors = DEFAULT_PALETTE.find((p) => p.name === "default");
 const styleSheet = new CSSStyleSheet();
 
-let lastSelectedColor = {
-  type: "primary",
-  btn: primaryBtn,
-  color: colors.primary,
+let selectedColorTool = "pen";
+let toolColorSelections = {
+  pen: {
+    type: "foreground",
+    btn: foregroundBtn,
+    color: colors.foreground,
+  },
+  brush: {
+    type: "primary",
+    btn: primaryBtn,
+    color: colors.primary,
+  },
 };
 
 let backgroundColor = colors.background ?? "#ffffff";
@@ -173,6 +183,7 @@ const applyPalette = () => {
 
   // Update canvas and buttons
   canvas.style.backgroundColor = colors.background;
+  foregroundBtn.style.backgroundColor = colors.foreground;
   primaryBtn.style.backgroundColor = colors.primary;
   secondaryBtn.style.backgroundColor = colors.secondary;
   tertiaryBtn.style.backgroundColor = colors.tertiary;
@@ -192,20 +203,9 @@ const applyPalette = () => {
   backgroundColor = colors.background;
   strokeColor = colors.foreground;
 
-  if (!colors[lastSelectedColor.type]) {
-    lastSelectedColor = {
-      type: "primary",
-      btn: primaryBtn,
-      color: colors.primary,
-    };
-  }
-
-  if (currentMode === "color") {
-    lastSelectedColor.color = colors[lastSelectedColor.type];
-    setActiveColorButton(lastSelectedColor.btn, lastSelectedColor.color);
-  } else {
-    currentColor = colors.foreground;
-  }
+  normalizeToolColorSelections();
+  const activeColorSelection = toolColorSelections[selectedColorTool];
+  setActiveColorButton(activeColorSelection.btn, activeColorSelection.color);
 
   // Remap colors in existing strokes
   remapStrokeColors();
@@ -263,15 +263,6 @@ function selectPalette(palette) {
     colorInput.value = color || palette.primary;
     textInput.value = color || "";
   });
-
-  if (!palette[lastSelectedColor.type]) {
-    lastSelectedColor = {
-      type: "primary",
-      btn: primaryBtn,
-      color: palette.primary,
-    };
-  }
-  lastSelectedColor.color = palette[lastSelectedColor.type];
 
   document.getElementById("palette-bg-input").value = palette.background;
   document.getElementById("palette-bg-input-text").value = palette.background;
@@ -439,12 +430,6 @@ additionalColorSlots.forEach(
         colorInput.value =
           currentEditingPalette[type] || currentEditingPalette.primary;
         textInput.value = colorInput.value;
-      } else if (lastSelectedColor.type === type) {
-        lastSelectedColor = {
-          type: "primary",
-          btn: primaryBtn,
-          color: colors.primary,
-        };
       }
       updateCurrentPalette();
     });
@@ -462,13 +447,7 @@ additionalColorSlots.forEach(
     });
 
     btn.addEventListener("click", () => {
-      lastSelectedColor = {
-        type,
-        btn,
-        color: colors[type],
-      };
-      setActiveColorButton(btn, colors[type]);
-      updateSizeButtons();
+      selectColorForCurrentTool(type, btn);
     });
   },
 );
@@ -477,6 +456,7 @@ additionalColorSlots.forEach(
 // BUTTON HELPERS
 // ============================================================================
 function clearAllActiveButtons() {
+  foregroundBtn.classList.remove("active");
   primaryBtn.classList.remove("active");
   secondaryBtn.classList.remove("active");
   tertiaryBtn.classList.remove("active");
@@ -488,15 +468,53 @@ function clearAllActiveButtons() {
 }
 
 function setActiveColorButton(activeBtn, color) {
-  clearAllActiveButtons();
+  foregroundBtn.classList.remove("active");
+  primaryBtn.classList.remove("active");
+  secondaryBtn.classList.remove("active");
+  tertiaryBtn.classList.remove("active");
+  additionalColorSlots.forEach(({ btn }) => btn.classList.remove("active"));
+  backgroundBtn.classList.remove("active");
   activeBtn.classList.add("active");
-  brushButton.classList.add("active");
-
-  currentMode = "color";
   currentColor = color;
-  currentWidth = colorWidth;
-  canvas.style.cursor = "default";
 }
+
+function normalizeToolColorSelections() {
+  Object.keys(toolColorSelections).forEach((tool) => {
+    let selection = toolColorSelections[tool];
+    if (
+      !colors[selection.type] ||
+      (selection.type === "background" && !isTransparencyMask)
+    ) {
+      selection = {
+        type: "primary",
+        btn: primaryBtn,
+        color: colors.primary,
+      };
+      toolColorSelections[tool] = selection;
+    } else {
+      selection.color = colors[selection.type];
+    }
+  });
+}
+
+function selectColorForCurrentTool(type, btn) {
+  const selection = { type, btn, color: colors[type] };
+  toolColorSelections[selectedColorTool] = selection;
+  setActiveColorButton(btn, selection.color);
+  updateSizeButtons();
+}
+
+function showToolSettings(toolChoice) {
+  toolChoice.insertAdjacentElement("afterend", toolSettings);
+  toolSettings.hidden = false;
+  document.getElementById("colors-wrapper").hidden =
+    toolChoice === eraserToolChoice;
+  penButton.setAttribute("aria-expanded", toolChoice === penToolChoice);
+  brushButton.setAttribute("aria-expanded", toolChoice === brushToolChoice);
+  eraserButton.setAttribute("aria-expanded", toolChoice === eraserToolChoice);
+}
+
+showToolSettings(penToolChoice);
 
 // ============================================================================
 // KEYBOARD SHORTCUTS
@@ -514,9 +532,14 @@ document.addEventListener("keydown", (e) => {
     return;
   }
 
-  // Ctrl+Z for undo
-  if ((e.ctrlKey || e.metaKey) && e.key === "z") {
-    undoButton.click();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    (e.shiftKey ? redoButton : undoButton).click();
+  }
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+    e.preventDefault();
+    redoButton.click();
   }
 
   // 1-3 select default colors, 5-7 select optional colors, and 4 selects background.
@@ -743,43 +766,23 @@ async function exportAsGIF(transparent = false, filename = "untitled") {
 // COLOR BUTTON EVENT LISTENERS
 // ============================================================================
 primaryBtn.addEventListener("click", (e) => {
-  lastSelectedColor = {
-    type: "primary",
-    btn: primaryBtn,
-    color: colors.primary,
-  };
-  setActiveColorButton(primaryBtn, colors.primary);
-  updateSizeButtons();
+  selectColorForCurrentTool("primary", primaryBtn);
+});
+
+foregroundBtn.addEventListener("click", () => {
+  selectColorForCurrentTool("foreground", foregroundBtn);
 });
 
 secondaryBtn.addEventListener("click", (e) => {
-  lastSelectedColor = {
-    type: "secondary",
-    btn: secondaryBtn,
-    color: colors.secondary,
-  };
-  setActiveColorButton(secondaryBtn, colors.secondary);
-  updateSizeButtons();
+  selectColorForCurrentTool("secondary", secondaryBtn);
 });
 
 tertiaryBtn.addEventListener("click", (e) => {
-  lastSelectedColor = {
-    type: "tertiary",
-    btn: tertiaryBtn,
-    color: colors.tertiary,
-  };
-  setActiveColorButton(tertiaryBtn, colors.tertiary);
-  updateSizeButtons();
+  selectColorForCurrentTool("tertiary", tertiaryBtn);
 });
 backgroundBtn.addEventListener("click", (e) => {
   if (!isTransparencyMask) return;
-  lastSelectedColor = {
-    type: "background",
-    btn: backgroundBtn,
-    color: colors.background,
-  };
-  setActiveColorButton(backgroundBtn, colors.background);
-  updateSizeButtons();
+  selectColorForCurrentTool("background", backgroundBtn);
 });
 
 // ============================================================================
@@ -799,9 +802,12 @@ penButton.addEventListener("click", (e) => {
   penButton.classList.add("active");
 
   currentMode = "pen";
-  currentColor = colors.foreground;
-  currentWidth = penWidth;
+  selectedColorTool = "pen";
+  const colorSelection = toolColorSelections.pen;
+  setActiveColorButton(colorSelection.btn, colorSelection.color);
+  currentWidth = toolSizes[penSizeIndex];
   canvas.style.cursor = "default";
+  showToolSettings(penToolChoice);
   updateSizeButtons();
 });
 
@@ -810,8 +816,12 @@ brushButton.addEventListener("click", (e) => {
   brushButton.classList.add("active");
 
   currentMode = "color";
-  setActiveColorButton(lastSelectedColor.btn, lastSelectedColor.color);
+  selectedColorTool = "brush";
+  const colorSelection = toolColorSelections.brush;
+  setActiveColorButton(colorSelection.btn, colorSelection.color);
+  currentWidth = toolSizes[brushSizeIndex];
   canvas.style.cursor = "default";
+  showToolSettings(brushToolChoice);
   updateSizeButtons();
 });
 
@@ -820,74 +830,90 @@ eraserButton.addEventListener("click", (e) => {
   eraserButton.classList.add("active");
 
   currentMode = "eraser";
-  currentWidth = eraserWidth;
+  currentWidth = toolSizes[eraserSizeIndex];
   canvas.style.cursor = "cell";
+  showToolSettings(eraserToolChoice);
+  updateSizeButtons();
 });
 
-undoButton.addEventListener("click", (e) => {
-  if (nukedStrokes !== null && nukedUndoIndex === currentUndos) {
-    strokes = nukedStrokes;
-    nukedStrokes = null;
-    nukedUndoIndex = null;
-    currentUndos--;
-  } else if (currentUndos > 0) {
-    strokes.pop();
-    currentUndos--;
+function updateHistoryButtons() {
+  undoButton.disabled = undoHistory.length === 0;
+  redoButton.disabled = redoHistory.length === 0;
+}
+
+function recordHistoryState() {
+  undoHistory.push(strokes.slice());
+  if (undoHistory.length > HISTORY_LIMIT) {
+    undoHistory.shift();
   }
+  redoHistory = [];
+  updateHistoryButtons();
+}
+
+undoButton.addEventListener("click", () => {
+  if (undoHistory.length === 0) return;
+  redoHistory.push(strokes.slice());
+  if (redoHistory.length > HISTORY_LIMIT) {
+    redoHistory.shift();
+  }
+  strokes = undoHistory.pop();
+  updateHistoryButtons();
+  drawAllStrokes();
+});
+
+redoButton.addEventListener("click", () => {
+  if (redoHistory.length === 0) return;
+  undoHistory.push(strokes.slice());
+  if (undoHistory.length > HISTORY_LIMIT) {
+    undoHistory.shift();
+  }
+  strokes = redoHistory.pop();
+  updateHistoryButtons();
+  drawAllStrokes();
 });
 
 nukeButton.addEventListener("click", (e) => {
   if (strokes.length > 0) {
-    if (currentUndos < 5) {
-      currentUndos++;
-    }
-    nukedUndoIndex = currentUndos;
-    nukedStrokes = [...strokes]; // Save strokes before nuking
-    strokes.length = 0;
+    recordHistoryState();
+    strokes = [];
+    drawAllStrokes();
   }
 });
+
+updateHistoryButtons();
 
 // Stroke size
 document.querySelectorAll(".size-btn").forEach((btn, index) => {
   btn.addEventListener("click", () => {
     if (currentMode === "pen") {
       penSizeIndex = index;
-      penWidth = penSizes[penSizeIndex];
-      currentWidth = penWidth;
     } else if (currentMode === "color") {
       brushSizeIndex = index;
-      colorWidth = brushSizes[brushSizeIndex];
-      currentWidth = colorWidth;
+    } else {
+      eraserSizeIndex = index;
     }
+    currentWidth = toolSizes[index];
     updateSizeButtons();
   });
 });
 
 const updateSizeButtons = () => {
   const widthButtons = document.querySelectorAll(".size-btn");
-  widthButtons.forEach((btn, index) => {
-    btn.classList.remove("active");
-    btn.classList.remove("circle-mode");
+  const activeSizeIndex =
+    currentMode === "pen"
+      ? penSizeIndex
+      : currentMode === "color"
+        ? brushSizeIndex
+        : eraserSizeIndex;
 
-    if (currentMode === "pen") {
-      if (index < 3) {
-        btn.style.display = "block";
-        if (index === penSizeIndex) {
-          btn.classList.add("active");
-        }
-      } else {
-        btn.style.display = "none";
-      }
-    } else if (currentMode === "color") {
-      // Show all 6 buttons for brush
-      btn.style.display = "block";
-      btn.classList.add("circle-mode");
-      if (index === brushSizeIndex) {
-        btn.classList.add("active");
-      }
-    }
+  widthButtons.forEach((btn, index) => {
+    btn.style.display = "block";
+    btn.classList.toggle("active", index === activeSizeIndex);
+    btn.classList.toggle("circle-mode", currentMode !== "pen");
   });
 };
+
+updateSizeButtons();
 
 // ============================================================================
 // CANVAS DRAWING EVENT LISTENERS
@@ -937,27 +963,19 @@ function handleMovement(e) {
 // ============================================================================
 function stopDrawing() {
   if (currentPoints.length >= 1) {
+    recordHistoryState();
     strokes.push({
       points: [...currentPoints],
       mode: currentMode,
       color: currentColor,
       colorType:
-        currentMode === "color" ? lastSelectedColor.type : "foreground",
+        currentMode === "eraser"
+          ? "foreground"
+          : toolColorSelections[selectedColorTool].type,
       lineWidth: currentWidth,
       layer: currentMode === "color" ? 0 : 1,
       seed: currentStrokeSeed,
     });
-
-    if (currentUndos < (maxUndos > 0 ? maxUndos : currentUndos + 1)) {
-      currentUndos++;
-    } else {
-      if (nukedStrokes !== null) {
-        nukedUndoIndex--;
-        if (nukedUndoIndex < 1) {
-          nukedStrokes = null;
-        }
-      }
-    }
   }
   isDrawing = false;
   currentPoints = [];
@@ -1190,14 +1208,9 @@ transparencyMaskCheckbox.addEventListener("change", (e) => {
     exportTransparentCheckbox.checked = false;
 
     backgroundBtn.style.display = "none";
-    if (currentMode === "color" && lastSelectedColor.type === "background") {
-      lastSelectedColor = {
-        type: "primary",
-        btn: primaryBtn,
-        color: colors.primary,
-      };
-      setActiveColorButton(primaryBtn, colors.primary);
-    }
+    normalizeToolColorSelections();
+    const activeColorSelection = toolColorSelections[selectedColorTool];
+    setActiveColorButton(activeColorSelection.btn, activeColorSelection.color);
   }
 
   drawAllStrokes();
