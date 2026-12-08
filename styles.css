@@ -51,40 +51,20 @@ input[type="checkbox"] {
 #main-wrapper {
   display: grid;
   grid-template-columns: auto auto;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto auto;
   min-width: 0;
   border: 3px solid var(--color-foreground);
   background-color: var(--color-background);
   background-size: 5px 5px;
 }
 
-#header-section {
-  border-right: 3px solid var(--color-foreground);
-  position: relative;
-  grid-column: 2;
-  grid-row: 1;
-  background-image: repeating-linear-gradient(
-    0deg,
-    var(--color-foreground),
-    var(--color-foreground) 1px,
-    var(--color-background) 1px,
-    var(--color-background)
-  );
-  background-size: 1px 4px;
-  height: 27px;
-  width: 100%;
-  margin-bottom: 2px;
-}
-
 #header-title {
-  position: absolute;
-  left: 50%;
-  transform: translate(-50%);
   border: none;
   text-align: center;
   height: 100%;
   background-color: var(--color-background);
   color: var(--color-foreground);
+  margin-left: calc(50% - 338px);
 }
 
 #header-title:active {
@@ -174,11 +154,10 @@ input[type="checkbox"] {
 }
 
 #nuke-btn {
-  margin-top: 6px;
+  margin-top: 20px;
 }
 
-#wiggle-btn,
-#eraser-btn {
+#wiggle-btn {
   margin-bottom: 15px;
 }
 
@@ -401,8 +380,7 @@ input[type="checkbox"] {
     border-top: 0px;
   }
 
-  .width-group,
-  #header-section {
+  .width-group {
     border: none !important;
   }
 
@@ -439,15 +417,6 @@ input[type="checkbox"] {
     transform: none;
     border: none;
     background: transparent;
-  }
-
-  #header-section {
-    order: 1;
-    width: 100%;
-    max-width: 100vw;
-    grid-column: unset;
-    grid-row: unset;
-    margin: 0;
   }
 
   #canvas-section {
@@ -771,19 +740,15 @@ input[type="checkbox"] {
 }
 
 #palette-editor {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
-  padding: 20px;
+  padding: 14px 20px 0px 20px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 15px;
-}
-
-#palette-editor-title {
-  margin: 0 0 10px 0;
-  font-size: 16px;
 }
 
 .palette-color-input {
@@ -800,12 +765,29 @@ input[type="checkbox"] {
   font-weight: bold;
 }
 
-#palette-transparency {
+#palette-actions {
   border-top: 2px solid var(--color-foreground);
-  padding-top: 15px;
-  margin-top: 15px;
+  background: var(--color-background);
+  padding: 14px 4px 14px 0px;
   display: flex;
-  flex-direction: column;
+  position: sticky;
+  bottom: 0px;
+  justify-content: space-between;
+}
+
+#palette-save-load-buttons {
+  display: flex;
+  gap: 8px;
+  .tool-btn {
+    width: 108px;
+  }
+}
+
+#palette-status {
+  font-size: 12px;
+  color: var(--color-foreground);
+  position: absolute;
+  right: 6px;
 }
 
 #palette-transparency label {
@@ -959,12 +941,6 @@ input[type="checkbox"] {
     height: calc(100dvh - 38px);
     padding: 4px;
     border: 2px solid var(--color-foreground);
-  }
-
-  #header-section {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    height: 24px;
   }
 
   #canvas-section {
@@ -1140,10 +1116,6 @@ input[type="checkbox"] {
     max-height: none;
     padding: 8px 12px;
     gap: 6px;
-  }
-
-  #palette-editor-title {
-    margin-bottom: 2px;
   }
 
   .palette-color-input {
@@ -1516,21 +1488,11 @@ body {
 #main-wrapper {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 190px;
-  grid-template-rows: 36px 36px auto;
+  grid-template-rows: 38px auto;
   width: 100%;
   border: 3px solid var(--ui-ink);
   border-top: 0;
   background-color: var(--ui-paper);
-}
-
-#header-section {
-  grid-column: 1;
-  grid-row: 1;
-  height: 36px;
-  margin: 0;
-  border-right: 0;
-  border-bottom: 3px solid var(--ui-ink);
-  background: var(--ui-paper);
 }
 
 #header-title {
@@ -1541,7 +1503,7 @@ body {
 
 #tools-section {
   grid-column: 2;
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 2;
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -1557,12 +1519,11 @@ body {
 
 #canvas-actions {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 4px 10px;
   border-bottom: 2px solid var(--ui-ink);
   background-color: var(--ui-paper);
 }
@@ -1821,7 +1782,7 @@ body {
 
 #canvas-section {
   grid-column: 1;
-  grid-row: 3;
+  grid-row: 2;
   display: flex;
   min-width: 0;
   justify-content: center;
@@ -1851,25 +1812,16 @@ body {
   #main-wrapper {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(112px, 30vw, 155px);
-    grid-template-rows: 36px 32px auto;
+    grid-template-rows: 32px auto;
     gap: 0;
     padding: 0;
     align-items: stretch;
     align-content: start;
   }
 
-  #header-section {
-    grid-column: 1;
-    grid-row: 1;
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    border-bottom: 2px solid var(--ui-ink);
-  }
-
   #tools-section {
     grid-column: 2;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 2;
     width: auto;
     max-width: none;
     padding: 8px 6px;
@@ -1881,7 +1833,7 @@ body {
 
   #canvas-actions {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 1;
     padding: 3px 6px;
   }
 
@@ -1980,7 +1932,7 @@ body {
 
   #canvas-section {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 2;
     align-self: stretch;
     align-items: start;
     padding: 6px;

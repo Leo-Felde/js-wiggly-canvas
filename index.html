@@ -26,13 +26,9 @@
         </div>
         <button id="menu-export" class="menu-btn">Export</button>
       </div>
+      <input id="header-title" value="untitled" title="Change title"></input>
     </div>
     <div id="main-wrapper">
-
-      <div id="header-section">
-        <input id="header-title" value="untitled" title="Change title"></input>
-      </div>
-
       <div id="canvas-actions">
         <button id="undo-btn" class="tool-btn" title="Undo last stroke" aria-label="Undo last stroke" disabled>
           <svg width="16" height="16" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
@@ -134,9 +130,6 @@
             <button id="width-5" class="size-btn" title="XXL size">
               <div id="width-indicator-5"></div>
             </button>
-            <button id="width-6" class="size-btn" title="Maximum size">
-              <div id="width-indicator-6"></div>
-            </button>
           </div>
 
           <div class="settings-block" id="colors-wrapper">
@@ -149,9 +142,11 @@
               <button id="primary-color" class="color-btn" title="Primary color" aria-label="Primary color"></button>
               <button id="secondary-color" class="color-btn" title="Secondary color" aria-label="Secondary color"></button>
               <button id="tertiary-color" class="color-btn" title="Tertiary color" aria-label="Tertiary color"></button>
-              <button id="color4" class="color-btn" title="Color 4" aria-label="Color 4" hidden></button>
-              <button id="color5" class="color-btn" title="Color 5" aria-label="Color 5" hidden></button>
-              <button id="color6" class="color-btn" title="Color 6" aria-label="Color 6" hidden></button>
+              <button id="color4" class="color-btn" title="Primary 4" aria-label="Primary 4" hidden></button>
+              <button id="color5" class="color-btn" title="Accent 1" aria-label="Accent 1" hidden></button>
+              <button id="color6" class="color-btn" title="Accent 2" aria-label="Accent 2" hidden></button>
+              <button id="color7" class="color-btn" title="Accent 3" aria-label="Accent 3" hidden></button>
+              <button id="color8" class="color-btn" title="Accent 4" aria-label="Accent 4" hidden></button>
               <button id="background-color" class="color-btn" title="Background color" aria-label="Background color" style="display: none;"></button>
             </div>
           </div>
@@ -177,8 +172,6 @@
         <div id="palette-list"></div>
 
         <div id="palette-editor">
-          <h3 id="palette-editor-title">Customize Palette</h3>
-
           <div class="palette-color-input">
             <label>Background:</label>
             <input type="text" class="color-input" id="palette-bg-input-text" maxlength="7" pattern="#[0-9a-fA-F]{6}" />
@@ -213,36 +206,60 @@
           </div>
 
           <div class="palette-color-input">
-            <label for="palette-color4-enabled">Color 4:</label>
-            <input type="checkbox" id="palette-color4-enabled" aria-label="Enable Color 4" />
+            <label for="palette-color4-enabled">Primary 4:</label>
+            <input type="checkbox" id="palette-color4-enabled" aria-label="Enable Primary 4" />
             <input type="text" class="color-input" id="palette-color4-input-text" maxlength="7"
               pattern="#[0-9a-fA-F]{6}" disabled />
             <input type="color" id="palette-color4-input" disabled />
           </div>
 
           <div class="palette-color-input">
-            <label for="palette-color5-enabled">Color 5:</label>
-            <input type="checkbox" id="palette-color5-enabled" aria-label="Enable Color 5" />
+            <label for="palette-color5-enabled">Accent 1:</label>
+            <input type="checkbox" id="palette-color5-enabled" aria-label="Enable Accent 1" />
             <input type="text" class="color-input" id="palette-color5-input-text" maxlength="7"
               pattern="#[0-9a-fA-F]{6}" disabled />
             <input type="color" id="palette-color5-input" disabled />
           </div>
 
           <div class="palette-color-input">
-            <label for="palette-color6-enabled">Color 6:</label>
-            <input type="checkbox" id="palette-color6-enabled" aria-label="Enable Color 6" />
+            <label for="palette-color6-enabled">Accent 2:</label>
+            <input type="checkbox" id="palette-color6-enabled" aria-label="Enable Accent 2" />
             <input type="text" class="color-input" id="palette-color6-input-text" maxlength="7"
               pattern="#[0-9a-fA-F]{6}" disabled />
             <input type="color" id="palette-color6-input" disabled />
           </div>
 
-          <div id="palette-transparency">
-              <label for="transparency-mask-checkbox">
-                <input type="checkbox" id="transparency-mask-checkbox" />
-                <h4>Transparency Mask</h4>
-              </label>
-              <span class="transparency-desc">Make background transparent and use a brush for background</span>
+          <div class="palette-color-input">
+            <label for="palette-color7-enabled">Accent 3:</label>
+            <input type="checkbox" id="palette-color7-enabled" aria-label="Enable Accent 3" />
+            <input type="text" class="color-input" id="palette-color7-input-text" maxlength="7"
+              pattern="#[0-9a-fA-F]{6}" disabled />
+            <input type="color" id="palette-color7-input" disabled />
           </div>
+
+          <div class="palette-color-input">
+            <label for="palette-color8-enabled">Accent 4:</label>
+            <input type="checkbox" id="palette-color8-enabled" aria-label="Enable Accent 4" />
+            <input type="text" class="color-input" id="palette-color8-input-text" maxlength="7"
+              pattern="#[0-9a-fA-F]{6}" disabled />
+            <input type="color" id="palette-color8-input" disabled />
+          </div>
+
+          <div id="palette-actions">
+            <div id="palette-transparency">
+                <label for="transparency-mask-checkbox">
+                  <input type="checkbox" id="transparency-mask-checkbox" />
+                  <h4>Transparency Mask</h4>
+                </label>
+              </div>
+              <div id="palette-save-load">
+                <div id="palette-save-load-buttons">
+                  <button id="load-palette-btn" class="tool-btn">Reset Palette</button>
+                  <button id="save-palette-btn" class="tool-btn">Save Palette</button>
+                </div>
+                <span id="palette-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
         </div>
       </div>
     </div>

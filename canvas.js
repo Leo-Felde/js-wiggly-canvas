@@ -43,7 +43,7 @@ let currentMode = "pen"; // "pen", "color", or "eraser"
 let currentColor = "#000000";
 const toolSizes = [7, 10, 16, 21, 26, 36];
 let penSizeIndex = 1;
-let brushSizeIndex = 3;
+let brushSizeIndex = 2;
 let eraserSizeIndex = 2;
 let currentWidth = toolSizes[penSizeIndex];
 
@@ -94,7 +94,7 @@ const secondaryBtn = document.getElementById("secondary-color");
 const tertiaryBtn = document.getElementById("tertiary-color");
 const foregroundBtn = document.getElementById("foreground-color");
 const backgroundBtn = document.getElementById("background-color");
-const additionalColorSlots = [4, 5, 6].map((number) => ({
+const additionalColorSlots = [4, 5, 6, 7, 8].map((number) => ({
   type: `color${number}`,
   btn: document.getElementById(`color${number}`),
   checkbox: document.getElementById(`palette-color${number}-enabled`),
@@ -122,6 +122,10 @@ const paletteBtn = document.getElementById("palette-btn");
 const paletteModal = document.getElementById("palette-modal");
 const paletteModalClose = document.getElementById("palette-modal-close");
 const paletteList = document.getElementById("palette-list");
+const savePaletteBtn = document.getElementById("save-palette-btn");
+const resetPaletteBtn = document.getElementById("load-palette-btn");
+const paletteStatus = document.getElementById("palette-status");
+const PALETTE_STORAGE_KEY = "js-wiggly-canvas.saved-palette";
 
 let currentEditingPalette = null;
 
@@ -141,7 +145,92 @@ paletteModal.addEventListener("click", (e) => {
 });
 
 // DEFAULT PALETTE INITIALIZATION
-let colors = DEFAULT_PALETTE.find((p) => p.name === "default");
+const defaultPalette = DEFAULT_PALETTE.find((p) => p.name === "default");
+if (!defaultPalette) throw new Error("The default palette is missing.");
+
+function normalizeStoredPalette(value) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    typeof value.name !== "string" ||
+    !value.name.trim()
+  ) {
+    return null;
+  }
+
+  const requiredColors = [
+    "background",
+    "foreground",
+    "primary",
+    "secondary",
+    "tertiary",
+  ];
+  const optionalColors = ["color4", "color5", "color6", "color7", "color8"];
+  const palette = { name: value.name.trim() };
+
+  for (const type of [...requiredColors, ...optionalColors]) {
+    const color = value[type];
+    if (requiredColors.includes(type) || color !== undefined) {
+      if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color.trim())) {
+        return null;
+      }
+      palette[type] = color.trim();
+    }
+  }
+
+  return palette;
+}
+
+function removeSavedPalette() {
+  try {
+    localStorage.removeItem(PALETTE_STORAGE_KEY);
+    return true;
+  } catch (error) {
+    console.error("Could not remove the saved palette.", error);
+    return false;
+  }
+}
+
+function loadSavedPalette() {
+  let serializedPalette;
+  try {
+    serializedPalette = localStorage.getItem(PALETTE_STORAGE_KEY);
+  } catch (error) {
+    console.error("Could not read the saved palette.", error);
+    window.alert("Could not access the saved palette in browser storage.");
+    return null;
+  }
+
+  if (serializedPalette === null) return null;
+
+  let parsedPalette;
+  try {
+    parsedPalette = JSON.parse(serializedPalette);
+  } catch (error) {
+    console.error("The saved palette is not valid JSON.", error);
+    const removed = removeSavedPalette();
+    window.alert(
+      removed
+        ? "The saved palette was invalid and has been removed."
+        : "The saved palette was invalid and could not be removed.",
+    );
+    return null;
+  }
+
+  const palette = normalizeStoredPalette(parsedPalette);
+  if (palette) return palette;
+
+  const removed = removeSavedPalette();
+  window.alert(
+    removed
+      ? "The saved palette was invalid and has been removed."
+      : "The saved palette was invalid and could not be removed.",
+  );
+  return null;
+}
+
+let colors = loadSavedPalette() || defaultPalette;
 const styleSheet = new CSSStyleSheet();
 
 let selectedColorTool = "pen";
@@ -225,6 +314,8 @@ function populatePaletteList() {
       palette.color4,
       palette.color5,
       palette.color6,
+      palette.color7,
+      palette.color8,
     ]
       .filter(Boolean)
       .map(
@@ -254,6 +345,7 @@ function populatePaletteList() {
 
 function selectPalette(palette) {
   currentEditingPalette = { ...palette };
+  paletteStatus.textContent = "";
 
   additionalColorSlots.forEach(({ type, checkbox, colorInput, textInput }) => {
     const color = palette[type];
@@ -283,8 +375,38 @@ function selectPalette(palette) {
   applyPalette();
 }
 
+savePaletteBtn.addEventListener("click", () => {
+  if (!currentEditingPalette) return;
+
+  try {
+    localStorage.setItem(
+      PALETTE_STORAGE_KEY,
+      JSON.stringify(currentEditingPalette),
+    );
+    paletteStatus.textContent = "Custom palette";
+  } catch (error) {
+    console.error("Could not save the palette.", error);
+    paletteStatus.textContent =
+      "Could not save the palette. Browser storage may be unavailable.";
+  }
+});
+
+resetPaletteBtn.addEventListener("click", () => {
+  const presetPalette =
+    DEFAULT_PALETTE.find(
+      (palette) => palette.name === currentEditingPalette?.name,
+    ) || defaultPalette;
+  const removed = removeSavedPalette();
+
+  selectPalette(presetPalette);
+  paletteStatus.textContent = removed
+    ? null
+    : "error";
+});
+
 function updateCurrentPalette() {
   if (!currentEditingPalette) return;
+  paletteStatus.textContent = "";
 
   currentEditingPalette.background =
     document.getElementById("palette-bg-input").value;
@@ -542,7 +664,7 @@ document.addEventListener("keydown", (e) => {
     redoButton.click();
   }
 
-  // 1-3 select default colors, 5-7 select optional colors, and 4 selects background.
+  // 1-3 select primary colors, 5-9 select additional colors, and 4 selects background.
   if (e.key === "1") {
     e.preventDefault();
     primaryBtn.click();
@@ -566,6 +688,14 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "7" && additionalColorSlots[2].btn.hidden === false) {
     e.preventDefault();
     additionalColorSlots[2].btn.click();
+  }
+  if (e.key === "8" && additionalColorSlots[3].btn.hidden === false) {
+    e.preventDefault();
+    additionalColorSlots[3].btn.click();
+  }
+  if (e.key === "9" && additionalColorSlots[4].btn.hidden === false) {
+    e.preventDefault();
+    additionalColorSlots[4].btn.click();
   }
   if (e.key === "4" && isTransparencyMask) {
     e.preventDefault();
@@ -806,7 +936,6 @@ penButton.addEventListener("click", (e) => {
   const colorSelection = toolColorSelections.pen;
   setActiveColorButton(colorSelection.btn, colorSelection.color);
   currentWidth = toolSizes[penSizeIndex];
-  canvas.style.cursor = "default";
   showToolSettings(penToolChoice);
   updateSizeButtons();
 });
@@ -820,7 +949,6 @@ brushButton.addEventListener("click", (e) => {
   const colorSelection = toolColorSelections.brush;
   setActiveColorButton(colorSelection.btn, colorSelection.color);
   currentWidth = toolSizes[brushSizeIndex];
-  canvas.style.cursor = "default";
   showToolSettings(brushToolChoice);
   updateSizeButtons();
 });
@@ -831,7 +959,6 @@ eraserButton.addEventListener("click", (e) => {
 
   currentMode = "eraser";
   currentWidth = toolSizes[eraserSizeIndex];
-  canvas.style.cursor = "cell";
   showToolSettings(eraserToolChoice);
   updateSizeButtons();
 });
@@ -907,7 +1034,11 @@ const updateSizeButtons = () => {
         : eraserSizeIndex;
 
   widthButtons.forEach((btn, index) => {
-    btn.style.display = "block";
+    if (currentMode === "pen" && index > 2) {
+      btn.style.display = "none";
+    } else {
+      btn.style.display = "block";
+    }
     btn.classList.toggle("active", index === activeSizeIndex);
     btn.classList.toggle("circle-mode", currentMode !== "pen");
   });
@@ -919,6 +1050,10 @@ updateSizeButtons();
 // CANVAS DRAWING EVENT LISTENERS
 // ============================================================================
 let activePointerId = null;
+
+canvas.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+});
 
 canvas.addEventListener("pointerdown", (e) => {
   if (!e.isPrimary || e.button !== 0) return;
@@ -944,6 +1079,7 @@ function handleStart(e) {
 function finishPointer(e) {
   if (e.pointerId !== activePointerId) return;
   e.preventDefault();
+  if (e.type === "pointerup") addPointerPosition(e);
   activePointerId = null;
   stopDrawing();
 }
@@ -954,8 +1090,18 @@ canvas.addEventListener("lostpointercapture", finishPointer);
 
 function handleMovement(e) {
   if (!isDrawing) return;
+  if (typeof e.getCoalescedEvents === "function") {
+    e.getCoalescedEvents().forEach(addPointerPosition);
+  }
+  addPointerPosition(e);
+}
+
+function addPointerPosition(e) {
   const pos = getScaledMousePos(e);
-  currentPoints.push({ x: pos.x, y: pos.y });
+  const lastPoint = currentPoints[currentPoints.length - 1];
+  if (!lastPoint || pos.x !== lastPoint.x || pos.y !== lastPoint.y) {
+    currentPoints.push(pos);
+  }
 }
 
 // ============================================================================
