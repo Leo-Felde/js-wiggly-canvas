@@ -128,6 +128,7 @@ const paletteStatus = document.getElementById("palette-status");
 const PALETTE_STORAGE_KEY = "js-wiggly-canvas.saved-palette";
 
 let currentEditingPalette = null;
+let savedPalettes;
 
 paletteBtn.addEventListener("click", () => {
   paletteModal.style.display = "flex";
@@ -182,55 +183,112 @@ function normalizeStoredPalette(value) {
   return palette;
 }
 
-function removeSavedPalette() {
+function removeSavedPalettesFromStorage() {
   try {
     localStorage.removeItem(PALETTE_STORAGE_KEY);
     return true;
   } catch (error) {
-    console.error("Could not remove the saved palette.", error);
+    console.error("Could not remove the saved palettes.", error);
     return false;
   }
 }
 
-function loadSavedPalette() {
+function savePalettesToStorage(palettes) {
+  try {
+    localStorage.setItem(PALETTE_STORAGE_KEY, JSON.stringify(palettes));
+    return true;
+  } catch (error) {
+    console.error("Could not save the palettes.", error);
+    return false;
+  }
+}
+
+function loadSavedPalettes() {
   let serializedPalette;
   try {
     serializedPalette = localStorage.getItem(PALETTE_STORAGE_KEY);
   } catch (error) {
-    console.error("Could not read the saved palette.", error);
-    window.alert("Could not access the saved palette in browser storage.");
-    return null;
+    console.error("Could not read the saved palettes.", error);
+    window.alert("Could not access saved palettes in browser storage.");
+    return { palettes: {}, activeName: null };
   }
 
-  if (serializedPalette === null) return null;
+  if (serializedPalette === null) return { palettes: {}, activeName: null };
 
-  let parsedPalette;
+  let parsedPalettes;
   try {
-    parsedPalette = JSON.parse(serializedPalette);
+    parsedPalettes = JSON.parse(serializedPalette);
   } catch (error) {
-    console.error("The saved palette is not valid JSON.", error);
-    const removed = removeSavedPalette();
+    console.error("The saved palettes are not valid JSON.", error);
+    const removed = removeSavedPalettesFromStorage();
     window.alert(
       removed
-        ? "The saved palette was invalid and has been removed."
-        : "The saved palette was invalid and could not be removed.",
+        ? "The saved palettes were invalid and have been removed."
+        : "The saved palettes were invalid and could not be removed.",
     );
-    return null;
+    return { palettes: {}, activeName: null };
   }
 
-  const palette = normalizeStoredPalette(parsedPalette);
-  if (palette) return palette;
+  // Migrate the previous single-palette format.
+  const legacyPalette = normalizeStoredPalette(parsedPalettes);
+  if (
+    legacyPalette &&
+    DEFAULT_PALETTE.some((palette) => palette.name === legacyPalette.name)
+  ) {
+    return {
+      palettes: { [legacyPalette.name]: legacyPalette },
+      activeName: legacyPalette.name,
+    };
+  }
 
-  const removed = removeSavedPalette();
+  const palettes = {};
+  const presetNames = new Set(DEFAULT_PALETTE.map((palette) => palette.name));
+  const validState =
+    parsedPalettes &&
+    typeof parsedPalettes === "object" &&
+    !Array.isArray(parsedPalettes) &&
+    parsedPalettes.palettes &&
+    typeof parsedPalettes.palettes === "object" &&
+    !Array.isArray(parsedPalettes.palettes);
+
+  if (validState) {
+    for (const [name, value] of Object.entries(parsedPalettes.palettes)) {
+      const palette = normalizeStoredPalette(value);
+      if (!presetNames.has(name) || !palette || palette.name !== name) {
+        const removed = removeSavedPalettesFromStorage();
+        window.alert(
+          removed
+            ? "The saved palettes were invalid and have been removed."
+            : "The saved palettes were invalid and could not be removed.",
+        );
+        return { palettes: {}, activeName: null };
+      }
+      palettes[name] = palette;
+    }
+
+    return {
+      palettes,
+      activeName: Object.prototype.hasOwnProperty.call(
+        palettes,
+        parsedPalettes.activeName,
+      )
+        ? parsedPalettes.activeName
+        : null,
+    };
+  }
+
+  const removed = removeSavedPalettesFromStorage();
   window.alert(
     removed
-      ? "The saved palette was invalid and has been removed."
-      : "The saved palette was invalid and could not be removed.",
+      ? "The saved palettes were invalid and have been removed."
+      : "The saved palettes were invalid and could not be removed.",
   );
-  return null;
+  return { palettes: {}, activeName: null };
 }
 
-let colors = loadSavedPalette() || defaultPalette;
+savedPalettes = loadSavedPalettes();
+let colors =
+  savedPalettes.palettes[savedPalettes.activeName] || defaultPalette;
 const styleSheet = new CSSStyleSheet();
 
 let selectedColorTool = "pen";
@@ -307,7 +365,9 @@ selectPalette(colors);
 function populatePaletteList() {
   paletteList.innerHTML = "";
 
-  DEFAULT_PALETTE.forEach((palette) => {
+  DEFAULT_PALETTE.forEach((presetPalette) => {
+    const palette =
+      savedPalettes.palettes[presetPalette.name] || presetPalette;
     const paletteItem = document.createElement("div");
     paletteItem.className = "palette-item";
     const additionalColorsPreview = [
@@ -336,7 +396,9 @@ function populatePaletteList() {
     `;
 
     paletteItem.addEventListener("click", () => {
-      selectPalette(palette);
+      selectPalette(
+        savedPalettes.palettes[presetPalette.name] || presetPalette,
+      );
     });
 
     paletteList.appendChild(paletteItem);
@@ -378,17 +440,24 @@ function selectPalette(palette) {
 savePaletteBtn.addEventListener("click", () => {
   if (!currentEditingPalette) return;
 
-  try {
-    localStorage.setItem(
-      PALETTE_STORAGE_KEY,
-      JSON.stringify(currentEditingPalette),
-    );
-    paletteStatus.textContent = "Custom palette";
-  } catch (error) {
-    console.error("Could not save the palette.", error);
+  const nextPalettes = {
+    ...savedPalettes.palettes,
+    [currentEditingPalette.name]: { ...currentEditingPalette },
+  };
+  const nextSavedPalettes = {
+    palettes: nextPalettes,
+    activeName: currentEditingPalette.name,
+  };
+
+  if (!savePalettesToStorage(nextSavedPalettes)) {
     paletteStatus.textContent =
       "Could not save the palette. Browser storage may be unavailable.";
+    return;
   }
+
+  savedPalettes = nextSavedPalettes;
+  populatePaletteList();
+  paletteStatus.textContent = "Palette saved.";
 });
 
 resetPaletteBtn.addEventListener("click", () => {
@@ -396,12 +465,24 @@ resetPaletteBtn.addEventListener("click", () => {
     DEFAULT_PALETTE.find(
       (palette) => palette.name === currentEditingPalette?.name,
     ) || defaultPalette;
-  const removed = removeSavedPalette();
+  const nextPalettes = { ...savedPalettes.palettes };
+  delete nextPalettes[presetPalette.name];
+  const nextSavedPalettes = {
+    palettes: nextPalettes,
+    activeName:
+      savedPalettes.activeName === presetPalette.name
+        ? defaultPalette.name
+        : savedPalettes.activeName,
+  };
+  const removed = savePalettesToStorage(nextSavedPalettes);
+
+  if (removed) savedPalettes = nextSavedPalettes;
 
   selectPalette(presetPalette);
+  populatePaletteList();
   paletteStatus.textContent = removed
-    ? null
-    : "error";
+    ? "Palette reset to its original colors."
+    : "Palette reset, but the saved customization could not be removed.";
 });
 
 function updateCurrentPalette() {

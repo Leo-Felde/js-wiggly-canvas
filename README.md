@@ -66,7 +66,7 @@ Otherwise, just open the index.html and export as static image (png).
 ## How to Use
 1.  **Toggle Wiggle:** For precision drawings, toggle the wiggly animation under the Options Menu
 2.  **Draw:** Select the Pen or Brush to open its size and color controls, then draw on the canvas with a mouse, touch, or stylus
-3.  **Change Colors:** Under the Options Menu, select a palette or customize it. The first seven palettes include four primaries and four accents, which can be edited or disabled individually; later palettes retain their original three colors.
+3.  **Change Colors:** Under the Options Menu, select a palette or customize it. The first seven palettes include four primaries and four accents, which can be edited or disabled individually; later palettes retain their original three colors. Save a palette to keep its custom colors when switching palettes or reloading; Reset Palette restores that palette's original colors.
 4.  **Background transparency** In the Palette Menu, toggle the Transparency Mask and add the background wherever you want
 5.  **Export:** Export as animated gif, static image with or without the background
 
